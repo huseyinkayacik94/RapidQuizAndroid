@@ -6,6 +6,7 @@ import com.huseyink.rapidquiz.Network
 import com.huseyink.rapidquiz.data.ApiError
 import com.huseyink.rapidquiz.data.ConfigDto
 import com.huseyink.rapidquiz.data.EntryDto
+import com.huseyink.rapidquiz.data.FinishDto
 import com.huseyink.rapidquiz.data.LeaderboardDto
 import com.huseyink.rapidquiz.data.QuizRepository
 import com.huseyink.rapidquiz.testing.FakeApiService
@@ -169,6 +170,43 @@ class LeaderboardViewModelTest {
         advanceUntilIdle()
         assertEquals(false, vm.state.value.refreshing)
         assertEquals(LoadState.Content(emptyList<EntryDto>()), vm.state.value.list)
+    }
+
+    // ---- Opened right after saving a score (mine = true) ----
+
+    private val me = EntryDto(4, "Ayşe", 2410, 17, "2026-12-03T15:07:41.551002Z", isYou = true)
+    private val mine = FinishDto(
+        rank = 4, inTop10 = true, totalScore = 2410, playerName = "Ayşe", category = "fizik",
+        leaderboard = listOf(row, me),
+    )
+
+    @Test
+    fun mine_usesFinishLeaderboard_withoutRequest() = runTest(main.dispatcher) {
+        api.onCategories = { sampleCategories }
+
+        val vm = LeaderboardViewModel(repository, initialCategory = "fizik", mine = mine)
+        advanceUntilIdle()
+
+        assertEquals("fizik", vm.state.value.selectedSlug)
+        assertEquals(mine, vm.state.value.mine)
+        assertEquals(LoadState.Content(listOf(row, me)), vm.state.value.list)
+        assertTrue(api.leaderboardCalls.isEmpty())
+    }
+
+    @Test
+    fun mine_otherTab_usesRequest_andMarksYourRowAgain() = runTest(main.dispatcher) {
+        api.onCategories = { sampleCategories }
+        val other = EntryDto(5, "Ayşe", 2410, 17, "2026-11-01T10:00:00Z") // same name+score, another game
+        api.onLeaderboard = { LeaderboardDto(null, leaderboard = listOf(row, me.copy(rank = 2, isYou = false), other)) }
+        val vm = LeaderboardViewModel(repository, initialCategory = "fizik", mine = mine)
+        advanceUntilIdle()
+
+        vm.select(null)
+        advanceUntilIdle()
+
+        assertEquals(listOf("all"), api.leaderboardCalls)
+        val list = (vm.state.value.list as LoadState.Content).data
+        assertEquals(listOf(false, true, false), list.map { it.isYou })
     }
 }
 

@@ -1,6 +1,7 @@
 package com.huseyink.rapidquiz
 
 import com.huseyink.rapidquiz.data.ApiService
+import com.huseyink.rapidquiz.data.LastFinishStore
 import com.huseyink.rapidquiz.data.QuizRepository
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -26,6 +27,8 @@ class AppContainer(
     )
 
     val repository: QuizRepository = QuizRepository(api, json)
+
+    val lastFinish: LastFinishStore = LastFinishStore()
 }
 
 /** Network building blocks, shared by [AppContainer] and the unit tests. */

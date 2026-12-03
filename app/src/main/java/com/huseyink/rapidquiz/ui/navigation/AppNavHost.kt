@@ -63,7 +63,7 @@ object QuizPlay
 @Serializable
 object Result
 
-/** [category] null = "Tümü" tab; [mine] = opened right after saving a score (Faz A4). */
+/** [category] null = "Tümü" tab; [mine] = opened right after saving a score: shows the "you" card. */
 @Serializable
 data class Leaderboard(val category: String? = null, val mine: Boolean = false)
 
@@ -113,6 +113,11 @@ fun AppNavHost(
                             },
                             onChangeCategory = {
                                 if (entry.isResumed()) navController.popBackStack<Categories>(inclusive = false)
+                            },
+                            onOpenLeaderboard = {
+                                // Back from the leaderboard returns here (the saved state is kept).
+                                val slug = quizViewModel.state.value.categorySlug
+                                navController.navigate(Leaderboard(category = slug, mine = true)) { launchSingleTop = true }
                             },
                         )
                     }
