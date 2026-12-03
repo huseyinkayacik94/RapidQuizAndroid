@@ -1,3 +1,41 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">RapidQuiz</string>
+
+    <!-- Common -->
+    <string name="retry">Tekrar dene</string>
+    <string name="back">Geri</string>
+    <string name="loading">Yükleniyor…</string>
+    <string name="error_network">Bağlantı kurulamadı. İnternetini kontrol et.</string>
+    <string name="error_server">Sunucuda bir sorun oluştu.</string>
+    <string name="error_generic">Bir şeyler ters gitti.</string>
+    <string name="error_retry_after">%1$d sn sonra tekrar dene.</string>
+
+    <!-- Categories -->
+    <string name="logo_rapid">Rapid</string>
+    <string name="logo_quiz">Quiz</string>
+    <string name="categories_tagline">Kategori seç · 20 soru, her biri 5 saniye. Hazır mısın?</string>
+    <string name="leaderboard_button">Skor tablosu</string>
+    <!-- Turkish nouns stay singular after a number, so these need no plurals. -->
+    <string name="category_meta" tools:ignore="PluralsCandidate">%1$d soru · soru başına 5 sn</string>
+
+    <!-- Leaderboard -->
+    <string name="leaderboard_title">Skor tablosu 🏆</string>
+    <string name="leaderboard_tab_all">Tümü</string>
+    <string name="leaderboard_empty">Henüz kimse yok. İlk sen ol! 🚀</string>
+    <string name="leaderboard_play">Oyna</string>
+    <string name="leaderboard_you">Sen</string>
+    <string name="leaderboard_correct" tools:ignore="PluralsCandidate">%1$d doğru</string>
+    <string name="rank_first">Birinci</string>
+    <string name="rank_second">İkinci</string>
+    <string name="rank_third">Üçüncü</string>
+    <string name="rank_n">%1$d. sıra</string>
+
+    <!-- Quiz placeholder (replaced in Faz A3) -->
+    <string name="quiz_coming_soon">Quiz ekranı bir sonraki fazda geliyor.</string>
+
+    <!-- Version check -->
+    <string name="update_required_title">Yeni sürüm gerekli</string>
+    <string name="update_required_message">Devam etmek için uygulamayı güncelle.</string>
+    <string name="update_button">Güncelle</string>
+    <string name="update_available">Yeni bir sürüm var.</string>
 </resources>
