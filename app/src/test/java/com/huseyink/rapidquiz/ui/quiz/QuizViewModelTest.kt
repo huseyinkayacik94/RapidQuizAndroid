@@ -4,6 +4,10 @@ package com.huseyink.rapidquiz.ui.quiz
 
 import com.huseyink.rapidquiz.Network
 import com.huseyink.rapidquiz.data.ApiError
+import com.huseyink.rapidquiz.data.EntryDto
+import com.huseyink.rapidquiz.data.FinishDto
+import com.huseyink.rapidquiz.data.LastFinishStore
+import com.huseyink.rapidquiz.util.NameCheck
 import com.huseyink.rapidquiz.data.QuizRepository
 import com.huseyink.rapidquiz.testing.FakeApiService
 import com.huseyink.rapidquiz.testing.FakeQuizServer
@@ -31,7 +35,9 @@ class QuizViewModelTest {
     private val server = FakeQuizServer(api, totalQuestions = 3)
     private val repository = QuizRepository(api, Network.json)
 
-    private fun newViewModel() = QuizViewModel(repository, categorySlug = "fizik")
+    private val lastFinish = LastFinishStore()
+
+    private fun newViewModel() = QuizViewModel(repository, categorySlug = "fizik", lastFinish = lastFinish)
 
     /** Creates the view model and runs the 3-2-1 countdown up to the first question. */
     private fun TestScope.startedQuiz(): QuizViewModel {
@@ -348,5 +354,140 @@ class QuizViewModelTest {
         runCurrent()
 
         assertEquals(4300, vm.state.value.questionBudgetMs)
+    }
+
+    // ---- Result screen: saving the name (Faz A4, CLAUDE.md §5.3-6) ----
+
+    private fun finishDto(name: String) = FinishDto(
+        rank = 4, inTop10 = true, totalScore = 150, playerName = name, category = "fizik",
+        leaderboard = listOf(EntryDto(4, name, 150, 1, "2026-12-03T15:07:41Z", isYou = true)),
+    )
+
+    /** Plays the 3-question quiz to the result screen. */
+    private fun TestScope.finishedQuiz(): QuizViewModel {
+        val vm = startedQuiz()
+        repeat(3) { n ->
+            vm.answer(server.correctChoice(n + 1)); runCurrent(); afterFeedback()
+        }
+        assertEquals(QuizPhase.Finished, vm.state.value.phase)
+        return vm
+    }
+
+    @Test
+    fun saveName_success_storesResult_andOpensLeaderboardOnce() = runTest(main.dispatcher) {
+        val vm = finishedQuiz()
+        api.onFinish = { finishDto("Ayşe") } // the server's cleaned name wins
+
+        vm.onNameChange("  ayşe  ")
+        vm.saveName()
+        runCurrent()
+
+        val s = vm.state.value
+        assertTrue("finish:ayşe" in api.log) // trimmed before sending
+        assertEquals("Ayşe", s.finishResult?.playerName)
+        assertEquals("Ayşe", s.playerName)
+        assertTrue(s.openLeaderboard)
+        assertFalse(s.saving)
+        assertEquals(s.finishResult, lastFinish.value)
+
+        vm.onLeaderboardOpened()
+        assertFalse(vm.state.value.openLeaderboard)
+
+        vm.saveName() // a successful finish happens once
+        vm.onNameChange("Başka")
+        runCurrent()
+        assertEquals(1, api.log.count { it.startsWith("finish") })
+        assertEquals("Ayşe", vm.state.value.playerName)
+    }
+
+    @Test
+    fun saveName_clientCheckFails_noRequest() = runTest(main.dispatcher) {
+        val vm = finishedQuiz()
+
+        vm.onNameChange(" a ")
+        vm.saveName()
+        runCurrent()
+        assertEquals(NameCheck.TooShort, vm.state.value.nameCheck)
+
+        vm.onNameChange("<script>")
+        vm.saveName()
+        runCurrent()
+        assertEquals(NameCheck.InvalidChars, vm.state.value.nameCheck)
+        assertFalse(api.log.any { it.startsWith("finish") })
+
+        vm.onNameChange("<script")
+        assertNull(vm.state.value.nameCheck) // typing clears the error
+    }
+
+    @Test
+    fun saveName_validationError_showsServerMessage_andCanRetry() = runTest(main.dispatcher) {
+        val vm = finishedQuiz()
+        api.onFinish = { throw ApiError(ApiError.VALIDATION_ERROR, "Bu isim kullanılamaz.", 400) }
+
+        vm.onNameChange("Kötü İsim")
+        vm.saveName()
+        runCurrent()
+
+        assertEquals("Bu isim kullanılamaz.", vm.state.value.nameServerError)
+        assertNull(vm.state.value.finishResult)
+        assertFalse(vm.state.value.saving)
+
+        api.onFinish = { finishDto("Ayşe") }
+        vm.onNameChange("Ayşe")
+        assertNull(vm.state.value.nameServerError)
+        vm.saveName()
+        runCurrent()
+
+        assertEquals(2, api.log.count { it.startsWith("finish") })
+        assertEquals(4, vm.state.value.finishResult?.rank)
+    }
+
+    @Test
+    fun saveName_networkError_notRetried_userCanPressAgain() = runTest(main.dispatcher) {
+        val vm = finishedQuiz()
+        api.onFinish = { throw IOException("offline") }
+
+        vm.onNameChange("Ayşe")
+        vm.saveName()
+        runCurrent()
+
+        assertEquals(1, api.log.count { it.startsWith("finish") })
+        assertEquals(ApiError.NETWORK_ERROR, vm.state.value.finishError?.code)
+        assertNull(vm.state.value.nameServerError)
+
+        api.onFinish = { finishDto("Ayşe") }
+        vm.saveName()
+        runCurrent()
+        assertNull(vm.state.value.finishError)
+        assertEquals("Ayşe", vm.state.value.finishResult?.playerName)
+    }
+
+    @Test
+    fun saveName_doubleTap_sendsOnce() = runTest(main.dispatcher) {
+        val vm = finishedQuiz()
+        val gate = CompletableDeferred<Unit>()
+        api.onFinish = { gate.await(); finishDto("Ayşe") }
+
+        vm.onNameChange("Ayşe")
+        vm.saveName()
+        runCurrent()
+        assertTrue(vm.state.value.saving)
+        vm.saveName()
+        vm.onNameChange("Değişti") // the field is locked while saving
+        runCurrent()
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, api.log.count { it.startsWith("finish") })
+        assertEquals("Ayşe", vm.state.value.playerName)
+    }
+
+    @Test
+    fun saveName_ignoredBeforeFinished() = runTest(main.dispatcher) {
+        val vm = startedQuiz()
+        vm.onNameChange("Ayşe")
+        vm.saveName()
+        runCurrent()
+        assertFalse(api.log.any { it.startsWith("finish") })
     }
 }

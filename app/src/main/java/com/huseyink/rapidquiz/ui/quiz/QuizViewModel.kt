@@ -11,11 +11,16 @@ import com.huseyink.rapidquiz.RapidQuizApp
 import com.huseyink.rapidquiz.data.AnswerDto
 import com.huseyink.rapidquiz.data.ApiError
 import com.huseyink.rapidquiz.data.CurrentDto
+import com.huseyink.rapidquiz.data.FinishDto
+import com.huseyink.rapidquiz.data.LastFinishStore
 import com.huseyink.rapidquiz.data.QuestionDto
 import com.huseyink.rapidquiz.data.QuizRepository
 import com.huseyink.rapidquiz.data.SummaryDto
 import com.huseyink.rapidquiz.data.apiError
 import com.huseyink.rapidquiz.ui.navigation.Quiz
+import com.huseyink.rapidquiz.util.NameCheck
+import com.huseyink.rapidquiz.util.PLAYER_NAME_MAX
+import com.huseyink.rapidquiz.util.checkPlayerName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +76,19 @@ data class QuizUiState(
     /** The choice the user tapped while [submitting]. */
     val pendingChoiceId: Long? = null,
     val feedback: AnswerFeedback? = null,
+
+    // ---- Result screen: saving the score under a name (CLAUDE.md §5.3-6, §8.3) ----
+    val playerName: String = "",
+    /** The client pre-check failed (shown under the field); null when fine or not checked yet. */
+    val nameCheck: NameCheck? = null,
+    /** The server's message for a 400 validation_error (e.g. "Bu isim kullanılamaz…"). */
+    val nameServerError: String? = null,
+    /** Any other /finish/ error (network, rate limit, server); the user can press save again. */
+    val finishError: ApiError? = null,
+    val saving: Boolean = false,
+    val finishResult: FinishDto? = null,
+    /** One-shot: the score was just saved, open the leaderboard. Reset by [QuizViewModel.onLeaderboardOpened]. */
+    val openLeaderboard: Boolean = false,
 )
 
 /**
@@ -83,6 +101,7 @@ data class QuizUiState(
 class QuizViewModel(
     private val repository: QuizRepository,
     categorySlug: String,
+    private val lastFinish: LastFinishStore = LastFinishStore(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(QuizUiState(categorySlug = categorySlug))
@@ -98,6 +117,7 @@ class QuizViewModel(
     private var answerJob: Job? = null
     private var feedbackJob: Job? = null
     private var syncJob: Job? = null
+    private var finishJob: Job? = null
 
     init {
         start()
@@ -164,6 +184,54 @@ class QuizViewModel(
         cancelAllJobs()
         _state.update { it.copy(phase = QuizPhase.Loading, submitting = false, pendingChoiceId = null, error = null) }
         syncJob = viewModelScope.launch { syncCurrent(force = true) }
+    }
+
+    fun onNameChange(name: String) {
+        val s = _state.value
+        if (s.saving || s.finishResult != null) return
+        _state.update {
+            it.copy(playerName = name.take(PLAYER_NAME_MAX), nameCheck = null, nameServerError = null, finishError = null)
+        }
+    }
+
+    /**
+     * POST /finish/ with the trimmed name. A rejected name does not use up the single finish, so the user
+     * can fix it and send again; a successful finish happens once (CLAUDE.md §5.3-6).
+     */
+    fun saveName() {
+        val s = _state.value
+        if (s.phase != QuizPhase.Finished || s.saving || s.finishResult != null) return
+        val sid = sessionId ?: return
+        val check = checkPlayerName(s.playerName)
+        if (check != NameCheck.Ok) {
+            _state.update { it.copy(nameCheck = check) }
+            return
+        }
+        _state.update { it.copy(saving = true, nameCheck = null, nameServerError = null, finishError = null) }
+        finishJob = viewModelScope.launch {
+            val result = repository.finish(sid, s.playerName.trim())
+            val finish = result.getOrNull()
+            if (finish != null) {
+                lastFinish.value = finish
+                _state.update {
+                    it.copy(saving = false, finishResult = finish, playerName = finish.playerName, openLeaderboard = true)
+                }
+            } else {
+                val error = result.apiError ?: ApiError(ApiError.ERROR, "")
+                _state.update {
+                    if (error.code == ApiError.VALIDATION_ERROR) {
+                        val message = error.message.ifBlank { error.fields?.get("player_name")?.firstOrNull().orEmpty() }
+                        it.copy(saving = false, nameServerError = message)
+                    } else {
+                        it.copy(saving = false, finishError = error)
+                    }
+                }
+            }
+        }
+    }
+
+    fun onLeaderboardOpened() {
+        _state.update { it.copy(openLeaderboard = false) }
     }
 
     fun onAppBackground() {
@@ -383,7 +451,7 @@ class QuizViewModel(
     }
 
     private fun cancelAllJobs() {
-        listOf(startJob, currentJob, timeoutJob, answerJob, feedbackJob, syncJob).forEach { it?.cancel() }
+        listOf(startJob, currentJob, timeoutJob, answerJob, feedbackJob, syncJob, finishJob).forEach { it?.cancel() }
     }
 
     companion object {
@@ -395,9 +463,11 @@ class QuizViewModel(
 
         val Factory = viewModelFactory {
             initializer {
+                val container = (this[APPLICATION_KEY] as RapidQuizApp).container
                 QuizViewModel(
-                    repository = (this[APPLICATION_KEY] as RapidQuizApp).container.repository,
+                    repository = container.repository,
                     categorySlug = createSavedStateHandle().toRoute<Quiz>().slug,
+                    lastFinish = container.lastFinish,
                 )
             }
         }

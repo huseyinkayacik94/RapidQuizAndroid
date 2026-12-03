@@ -29,6 +29,10 @@
     <string name="rank_second">İkinci</string>
     <string name="rank_third">Üçüncü</string>
     <string name="rank_n">%1$d. sıra</string>
+    <string name="leaderboard_mine_top10">Top 10\'dasın! 🎉</string>
+    <string name="leaderboard_mine_almost">Top 10\'a az kaldı! 💪</string>
+    <!-- %1$s name, %2$s rank like "#4", %3$s score like "2.410" -->
+    <string name="leaderboard_mine_line">%1$s, sıran %2$s · %3$s puan</string>
 
     <!-- Quiz -->
     <string name="quiz_exit">Quiz\'den çık</string>
@@ -48,7 +52,7 @@
     <string name="quiz_restart">Yeniden başla</string>
     <string name="back_to_categories">Kategorilere dön</string>
 
-    <!-- Result (completed in Faz A4) -->
+    <!-- Result -->
     <string name="result_title">Quiz bitti! 🎉</string>
     <string name="result_points">puan</string>
     <string name="result_correct" tools:ignore="PluralsCandidate">%2$s %1$d doğru</string>
@@ -56,6 +60,15 @@
     <string name="result_average_none">Ortalama —</string>
     <string name="result_play_again">Tekrar oyna</string>
     <string name="result_change_category">Kategori değiştir</string>
+    <string name="result_name_label">İsmin</string>
+    <string name="result_name_hint">Skor tablosunda görünecek</string>
+    <string name="result_name_counter">%1$d/%2$d</string>
+    <string name="result_save">Skor tablosuna kaydet</string>
+    <string name="result_name_too_short">İsim en az 2 karakter olmalı.</string>
+    <string name="result_name_too_long">İsim en fazla 20 karakter olabilir.</string>
+    <string name="result_name_invalid">Yalnızca harf, rakam, boşluk ve _ - . kullanabilirsin.</string>
+    <string name="result_saved">Kaydedildi ✓ %1$s, sıran #%2$d</string>
+    <string name="result_show_leaderboard">Skor tablosunu gör</string>
 
     <!-- Version check -->
     <string name="update_required_title">Yeni sürüm gerekli</string>

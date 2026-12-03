@@ -110,3 +110,28 @@ class FormatTest {
         assertEquals("0'da", withLocative(0))
     }
 }
+
+class PlayerNameTest {
+
+    @Test
+    fun valid_turkishLettersDigitsAndPunctuation() {
+        assertEquals(NameCheck.Ok, checkPlayerName("Ayşe"))
+        assertEquals(NameCheck.Ok, checkPlayerName("  Çağrı_Öz-2.0 "))
+        assertEquals(NameCheck.Ok, checkPlayerName("İğ"))
+        assertEquals(NameCheck.Ok, checkPlayerName("a".repeat(20)))
+    }
+
+    @Test
+    fun length_isCheckedAfterTrim() {
+        assertEquals(NameCheck.TooShort, checkPlayerName(""))
+        assertEquals(NameCheck.TooShort, checkPlayerName("  a  "))
+        assertEquals(NameCheck.TooLong, checkPlayerName("a".repeat(21)))
+    }
+
+    @Test
+    fun invalidCharacters() {
+        assertEquals(NameCheck.InvalidChars, checkPlayerName("Ayşe!"))
+        assertEquals(NameCheck.InvalidChars, checkPlayerName("<b>ad</b>"))
+        assertEquals(NameCheck.InvalidChars, checkPlayerName("emoji 🎉"))
+    }
+}

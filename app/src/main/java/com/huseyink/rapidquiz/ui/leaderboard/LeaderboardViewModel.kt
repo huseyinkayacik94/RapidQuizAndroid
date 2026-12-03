@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
 import com.huseyink.rapidquiz.RapidQuizApp
 import com.huseyink.rapidquiz.data.EntryDto
+import com.huseyink.rapidquiz.data.FinishDto
 import com.huseyink.rapidquiz.data.QuizRepository
 import com.huseyink.rapidquiz.ui.components.LoadState
 import com.huseyink.rapidquiz.ui.components.toLoadState
@@ -30,21 +31,33 @@ data class LeaderboardUiState(
     val list: LoadState<List<EntryDto>> = LoadState.Loading,
     /** Pull-to-refresh in progress; the current list stays visible meanwhile. */
     val refreshing: Boolean = false,
+    /** Set when opened right after saving a score: the "Top 10'dasın" card on top. */
+    val mine: FinishDto? = null,
 )
 
 class LeaderboardViewModel(
     private val repository: QuizRepository,
     initialCategory: String?,
+    /** The /finish/ response when opened with `mine = true` (its category is the initial tab). */
+    mine: FinishDto? = null,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(LeaderboardUiState(selectedSlug = initialCategory))
+    private val _state = MutableStateFlow(LeaderboardUiState(selectedSlug = initialCategory, mine = mine))
+
+    /** The player's own row from /finish/, used to highlight it again in lists loaded later. */
+    private val myEntry: EntryDto? = mine?.leaderboard?.firstOrNull { it.isYou }
     val state: StateFlow<LeaderboardUiState> = _state.asStateFlow()
 
     private var listJob: Job? = null
 
     init {
         loadTabs()
-        loadList(showLoading = true)
+        if (mine != null && mine.category == initialCategory) {
+            // The finish response already holds this category's Top 10: no extra request (CLAUDE.md §5.3-6).
+            _state.update { it.copy(list = LoadState.Content(mine.leaderboard)) }
+        } else {
+            loadList(showLoading = true)
+        }
     }
 
     fun select(slug: String?) {
@@ -81,8 +94,20 @@ class LeaderboardViewModel(
             if (showLoading) it.copy(list = LoadState.Loading, refreshing = false) else it.copy(refreshing = true)
         }
         listJob = viewModelScope.launch {
-            val result = repository.leaderboard(slug).map { it.leaderboard }
+            val result = repository.leaderboard(slug).map { it.leaderboard.markYou() }
             _state.update { it.copy(list = result.toLoadState(), refreshing = false) }
+        }
+    }
+
+    /** /leaderboard/ has no `is_you`: find the saved row again by name, score and finish time. */
+    private fun List<EntryDto>.markYou(): List<EntryDto> {
+        val me = myEntry ?: return this
+        return map {
+            if (it.playerName == me.playerName && it.score == me.score && it.finishedAt == me.finishedAt) {
+                it.copy(isYou = true)
+            } else {
+                it
+            }
         }
     }
 
@@ -90,9 +115,11 @@ class LeaderboardViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val route = createSavedStateHandle().toRoute<Leaderboard>()
+                val container = (this[APPLICATION_KEY] as RapidQuizApp).container
                 LeaderboardViewModel(
-                    repository = (this[APPLICATION_KEY] as RapidQuizApp).container.repository,
+                    repository = container.repository,
                     initialCategory = route.category,
+                    mine = if (route.mine) container.lastFinish.value?.takeIf { it.category == route.category } else null,
                 )
             }
         }
