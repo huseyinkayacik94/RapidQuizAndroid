@@ -17,6 +17,14 @@ val localProperties = Properties().apply {
 }
 val debugApiBaseUrl = localProperties.getProperty("rapidquiz.debugApiBaseUrl") ?: productionApiBaseUrl
 
+// Release signing (upload key). The keystore and passwords are NEVER in the repo: put them in
+// ~/.gradle/gradle.properties or environment variables (README.md "Yayın"):
+//   RAPIDQUIZ_UPLOAD_STORE_FILE, RAPIDQUIZ_UPLOAD_STORE_PASSWORD, RAPIDQUIZ_UPLOAD_KEY_ALIAS, RAPIDQUIZ_UPLOAD_KEY_PASSWORD
+fun secret(name: String): String? =
+    providers.gradleProperty(name).orNull ?: providers.environmentVariable(name).orNull
+val uploadStoreFile = secret("RAPIDQUIZ_UPLOAD_STORE_FILE")
+val hasUploadKey = uploadStoreFile != null
+
 android {
     namespace = "com.huseyink.rapidquiz"
     compileSdk {
@@ -33,15 +41,37 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = file(uploadStoreFile!!)
+                storePassword = secret("RAPIDQUIZ_UPLOAD_STORE_PASSWORD")
+                keyAlias = secret("RAPIDQUIZ_UPLOAD_KEY_ALIAS")
+                keyPassword = secret("RAPIDQUIZ_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"$productionApiBaseUrl\"")
+            // Full R8 (code shrinking + obfuscation + optimization) and resource shrinking for the whole app.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                keepRules {
+                    files.add(file("proguard-rules.pro"))
+                }
+            }
+            // Without the upload key (e.g. on a fresh machine) the release build is signed with the debug key,
+            // only so it can be installed and tested locally. Play Console rejects such a bundle.
+            signingConfig = if (hasUploadKey) {
+                signingConfigs.getByName("upload")
+            } else {
+                logger.warn("RapidQuiz: upload key not configured, release build signed with the DEBUG key (local testing only).")
+                signingConfigs.getByName("debug")
             }
         }
     }

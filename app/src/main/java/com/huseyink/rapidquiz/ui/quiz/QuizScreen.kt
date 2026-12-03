@@ -80,6 +80,7 @@ import com.huseyink.rapidquiz.ui.theme.ScreenPadding
 import com.huseyink.rapidquiz.ui.theme.SuccessDark
 import com.huseyink.rapidquiz.ui.theme.TextColor
 import com.huseyink.rapidquiz.util.formatScore
+import com.huseyink.rapidquiz.util.AnswerHaptics
 import com.huseyink.rapidquiz.util.rememberReducedMotion
 
 private val Letters = listOf("A", "B", "C", "D")
@@ -103,6 +104,13 @@ fun QuizScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onAppForeground() }
 
     KeepScreenOn()
+
+    // Vibrate once per answered question (Confirm / Reject); keyed by the question shown with feedback.
+    val feedback = state.feedback
+    AnswerHaptics(
+        key = if (state.phase == QuizPhase.Feedback && feedback != null) state.questionToken else null,
+        isCorrect = feedback?.isCorrect,
+    )
 
     val inProgress = state.phase != QuizPhase.Finished && state.phase != QuizPhase.Error
     BackHandler {
