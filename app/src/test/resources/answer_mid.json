@@ -1,0 +1,11 @@
+{
+  "is_correct": true, "timed_out": false, "correct_choice_id": 1650,
+  "score_gained": 132, "total_score": 1270, "elapsed_ms": 1840,
+  "finished": false,
+  "next_question": { "id": 377, "position": 9, "text": "Hangisi bir aktivasyon fonksiyonudur?",
+    "choices": [
+      { "id": 1500, "text": "ReLU" }, { "id": 1501, "text": "SQL" },
+      { "id": 1502, "text": "HTTP" }, { "id": 1503, "text": "JPEG" }
+    ] },
+  "summary": null
+}

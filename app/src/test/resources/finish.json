@@ -1,0 +1,10 @@
+{
+  "rank": 4, "in_top_10": true, "total_score": 2410,
+  "player_name": "Ayşe", "category": "yapay-zeka",
+  "leaderboard": [
+    { "rank": 1, "player_name": "Mert", "score": 2780, "correct_count": 19,
+      "finished_at": "2026-11-05T18:21:09.123456Z", "is_you": false },
+    { "rank": 4, "player_name": "Ayşe", "score": 2410, "correct_count": 17,
+      "finished_at": "2026-12-03T15:07:41.551002Z", "is_you": true }
+  ]
+}

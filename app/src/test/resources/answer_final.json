@@ -1,0 +1,6 @@
+{
+  "is_correct": false, "timed_out": true, "correct_choice_id": 2001,
+  "score_gained": 0, "total_score": 1799, "elapsed_ms": 5000,
+  "finished": true, "next_question": null,
+  "summary": { "total_score": 1799, "correct_count": 15, "total_questions": 20, "average_elapsed_ms": 2140 }
+}

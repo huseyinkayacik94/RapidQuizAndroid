@@ -1,0 +1,10 @@
+{
+  "is_correct": true, "timed_out": false, "correct_choice_id": 1650,
+  "score_gained": 132, "total_score": 1270, "elapsed_ms": 1840,
+  "finished": false,
+  "streak": 3,
+  "badges": [ { "id": "fast", "label": "Hızlı" } ],
+  "next_question": { "id": 377, "position": 9, "text": "Soru?", "difficulty": "hard",
+    "choices": [ { "id": 1, "text": "a", "hint": null }, { "id": 2, "text": "b" }, { "id": 3, "text": "c" }, { "id": 4, "text": "d" } ] },
+  "summary": null
+}
