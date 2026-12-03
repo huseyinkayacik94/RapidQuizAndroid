@@ -1,0 +1,12 @@
+[
+  { "slug": "yazilim", "name": "Yazılım", "description": "Diller, araçlar ve kodlama kültürü",
+    "icon": "code", "color": "#3B82F6", "total_questions": 20 },
+  { "slug": "yapay-zeka", "name": "Yapay Zeka", "description": "Makine öğrenmesi, sinir ağları ve dil modelleri",
+    "icon": "brain", "color": "#8B5CF6", "total_questions": 20 },
+  { "slug": "bilgisayar-muhendisligi", "name": "Bilgisayar Mühendisliği", "description": "Donanım, ağlar ve işletim sistemleri",
+    "icon": "cpu", "color": "#14B8A6", "total_questions": 20 },
+  { "slug": "ulkeler", "name": "Ülkeler", "description": "Başkentler, bayraklar ve coğrafya",
+    "icon": "globe", "color": "#F97316", "total_questions": 20 },
+  { "slug": "fizik", "name": "Fizik", "description": "Kuvvet, enerji, ışık ve evren",
+    "icon": "atom", "color": "#EC4899", "total_questions": 20 }
+]

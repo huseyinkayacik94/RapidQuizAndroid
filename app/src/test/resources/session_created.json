@@ -1,0 +1,17 @@
+{
+  "session_id": "8f3c2a1e-5b6d-4e7f-8a9b-0c1d2e3f4a5b",
+  "category": { "slug": "yapay-zeka", "name": "Yapay Zeka" },
+  "total_questions": 20,
+  "time_limit_ms": 5000,
+  "expires_at": "2026-12-03T15:10:00.123456Z",
+  "question": {
+    "id": 412, "position": 1,
+    "text": "Transformer mimarisini tanıtan makalenin adı nedir?",
+    "choices": [
+      { "id": 1650, "text": "Attention Is All You Need" },
+      { "id": 1648, "text": "Deep Residual Learning" },
+      { "id": 1651, "text": "ImageNet Classification" },
+      { "id": 1649, "text": "Generative Adversarial Nets" }
+    ]
+  }
+}
