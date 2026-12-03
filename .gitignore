@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Signing keys never go into the repo
+*.jks
+*.keystore
+keystore.properties
