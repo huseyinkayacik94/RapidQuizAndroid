@@ -42,11 +42,11 @@ fun apiErrorMessage(error: ApiError): String {
     }
 }
 
-/** Centered error message with a "Tekrar dene" button. */
+/** Centered error message with a "Tekrar dene" button ([onRetry] null hides it). */
 @Composable
 fun ErrorState(
     error: ApiError,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -68,6 +68,6 @@ fun ErrorState(
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        PrimaryButton(text = stringResource(R.string.retry), onClick = onRetry)
+        if (onRetry != null) PrimaryButton(text = stringResource(R.string.retry), onClick = onRetry)
     }
 }

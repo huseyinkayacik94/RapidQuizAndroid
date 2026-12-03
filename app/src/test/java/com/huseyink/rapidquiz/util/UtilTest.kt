@@ -90,4 +90,23 @@ class FormatTest {
         assertEquals("0", formatScore(0))
         assertEquals("132", formatScore(132))
     }
+
+    @Test
+    fun secondsWithTurkishComma() {
+        assertEquals("2,1", formatSeconds(2140))
+        assertEquals("0,5", formatSeconds(500))
+        assertEquals("5,0", formatSeconds(5000))
+    }
+
+    @Test
+    fun locativeSuffix() {
+        assertEquals("20'de", withLocative(20))
+        assertEquals("10'da", withLocative(10))
+        assertEquals("15'te", withLocative(15))
+        assertEquals("6'da", withLocative(6))
+        assertEquals("40'ta", withLocative(40))
+        assertEquals("70'te", withLocative(70))
+        assertEquals("100'de", withLocative(100))
+        assertEquals("0'da", withLocative(0))
+    }
 }

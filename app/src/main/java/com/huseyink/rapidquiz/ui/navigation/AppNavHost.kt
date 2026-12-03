@@ -3,12 +3,9 @@ package com.huseyink.rapidquiz.ui.navigation
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
@@ -28,33 +25,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import com.huseyink.rapidquiz.BuildConfig
 import com.huseyink.rapidquiz.R
 import com.huseyink.rapidquiz.ui.categories.CategoriesScreen
-import com.huseyink.rapidquiz.ui.components.PrimaryButton
 import com.huseyink.rapidquiz.ui.leaderboard.LeaderboardScreen
-import com.huseyink.rapidquiz.ui.theme.ScreenPadding
+import com.huseyink.rapidquiz.ui.quiz.QuizScreen
+import com.huseyink.rapidquiz.ui.quiz.QuizViewModel
+import com.huseyink.rapidquiz.ui.result.ResultScreen
 import com.huseyink.rapidquiz.util.VersionStatus
 import kotlinx.serialization.Serializable
 
-// Type-safe routes (CLAUDE.md §8.4). Result is added in Faz A4.
+// Type-safe routes (CLAUDE.md §8.4).
 @Serializable
 object Categories
 
+/**
+ * The quiz as a nested graph: [QuizPlay] and [Result] share one QuizViewModel scoped to this graph,
+ * so the result screen sees the quiz's data. Navigating to Quiz(slug) again starts a fresh quiz.
+ */
 @Serializable
 data class Quiz(val slug: String)
+
+@Serializable
+object QuizPlay
+
+@Serializable
+object Result
 
 /** [category] null = "Tümü" tab; [mine] = opened right after saving a score (Faz A4). */
 @Serializable
@@ -82,11 +89,33 @@ fun AppNavHost(
                         },
                     )
                 }
-                composable<Quiz> { entry ->
-                    QuizPlaceholder(
-                        slug = entry.toRoute<Quiz>().slug,
-                        onBack = { if (entry.isResumed()) navController.popBackStack() },
-                    )
+                navigation<Quiz>(startDestination = QuizPlay) {
+                    composable<QuizPlay> { entry ->
+                        val quizViewModel = quizViewModel(navController, entry)
+                        QuizScreen(
+                            viewModel = quizViewModel,
+                            onExit = { navController.popBackStack<Categories>(inclusive = false) },
+                            onFinished = {
+                                // Back from the result must not return to the quiz.
+                                navController.navigate(Result) { popUpTo<QuizPlay> { inclusive = true } }
+                            },
+                        )
+                    }
+                    composable<Result> { entry ->
+                        val quizViewModel = quizViewModel(navController, entry)
+                        ResultScreen(
+                            viewModel = quizViewModel,
+                            onPlayAgain = {
+                                if (entry.isResumed()) {
+                                    val slug = quizViewModel.state.value.categorySlug
+                                    navController.navigate(Quiz(slug)) { popUpTo<Quiz> { inclusive = true } }
+                                }
+                            },
+                            onChangeCategory = {
+                                if (entry.isResumed()) navController.popBackStack<Categories>(inclusive = false)
+                            },
+                        )
+                    }
                 }
                 composable<Leaderboard> { entry ->
                     LeaderboardScreen(
@@ -125,6 +154,13 @@ fun AppNavHost(
 private fun NavBackStackEntry.isResumed(): Boolean =
     lifecycle.currentState == Lifecycle.State.RESUMED
 
+/** The QuizViewModel of the enclosing [Quiz] graph, shared by the quiz and result screens. */
+@Composable
+private fun quizViewModel(navController: NavHostController, entry: NavBackStackEntry): QuizViewModel {
+    val graphEntry = remember(entry) { navController.getBackStackEntry<Quiz>() }
+    return viewModel(viewModelStoreOwner = graphEntry, factory = QuizViewModel.Factory)
+}
+
 /** Cannot be dismissed: the installed version is below min_supported_version. */
 @Composable
 private fun UpdateRequiredDialog(onUpdate: () -> Unit) {
@@ -146,27 +182,5 @@ private fun openPlayStore(context: Context) {
         context.startActivity(market)
     } catch (_: ActivityNotFoundException) {
         context.startActivity(Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$id".toUri()))
-    }
-}
-
-/** Temporary destination until Faz A3 builds the quiz. */
-@Composable
-private fun QuizPlaceholder(slug: String, onBack: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(ScreenPadding),
-    ) {
-        Text(slug, style = MaterialTheme.typography.headlineSmall)
-        Text(
-            text = stringResource(R.string.quiz_coming_soon),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 16.dp),
-        )
-        PrimaryButton(text = stringResource(R.string.back), onClick = onBack)
     }
 }
